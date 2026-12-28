@@ -63,6 +63,106 @@ class RuleEngineTest {
     }
 
     @Test
+    fun defaultContextRulesRequireCooccurringContextAndHonorExclusions() {
+        val config = RuleEngine.createDefaultConfig(spec)
+        assertNull(RuleEngine.matchText(config, "我老公是程序员", "zhihu"))
+        assertNull(RuleEngine.matchText(config, "男朋友生日送什么", "zhihu"))
+        assertEquals("伴侣称呼 + 情感语境", RuleEngine.matchText(config, "老公该不该上交工资", "zhihu")?.word)
+        assertEquals("好老公", RuleEngine.matchText(config, "什么样的老公才是好老公啊?", "zhihu")?.word)
+        assertNull(RuleEngine.matchText(config, "拳击教练是优秀拳师", "zhihu"))
+        assertEquals("拳师（性别语境）", RuleEngine.matchText(config, "这些拳师又开始带节奏了", "zhihu")?.word)
+        assertEquals(108, RuleEngine.countRuleItems(config))
+    }
+
+    @Test
+    fun compiledEngineReusesRulesAndFeedbackExamples() {
+        val config = RuleEngine.appendFeedbackExample(
+            RuleEngine.createDefaultConfig(spec),
+            "男生该不该给女生买礼物",
+            "block",
+        )
+        val compiled = RuleEngine.compile(config)
+        assertEquals("类似你的屏蔽示例", RuleEngine.matchText(compiled, "男生该不该给女生准备礼物", "zhihu")?.word)
+        assertNull(RuleEngine.matchText(compiled, "今天中午吃什么", "zhihu"))
+        assertEquals("example", RuleEngine.matchText(compiled, "男生该不该给女生准备礼物", "bilibili")?.source)
+    }
+
+    @Test
+    fun allowFeedbackOverridesKeywordsAndRelabels() {
+        var config = RuleEngine.appendFeedbackExample(
+            RuleEngine.createDefaultConfig(spec),
+            "法院判决：彩礼返还纠纷普法",
+            "allow",
+        )
+        assertNull(RuleEngine.matchText(config, "法院判决：彩礼返还纠纷怎么处理", "zhihu"))
+        assertEquals("彩礼", RuleEngine.matchText(config, "天价彩礼又引热议", "zhihu")?.word)
+
+        config = RuleEngine.appendFeedbackExample(config, "法院判决：彩礼返还纠纷普法", "block")
+        assertEquals(1, config.feedback.examples.size)
+        assertEquals("block", config.feedback.examples[0].label)
+        assertEquals("彩礼", RuleEngine.matchText(config, "法院判决：彩礼返还纠纷怎么处理", "zhihu")?.word)
+
+        config = RuleEngine.appendFeedbackExample(config, "法院判决：彩礼返还纠纷普法", "allow")
+        assertNull(RuleEngine.matchText(config, "法院判决：彩礼返还纠纷怎么处理", "zhihu"))
+    }
+
+    @Test
+    fun feedbackExamplesValidateDeduplicateRemoveAndEnforceLimits() {
+        var config = RuleEngine.appendFeedbackExample(RuleEngine.createDefaultConfig(spec), "  示例\u200b  A  ", "block")
+        assertEquals(listOf(FeedbackExample("示例 A", "block")), config.feedback.examples)
+        try {
+            RuleEngine.appendFeedbackExample(config, "   ", "allow")
+            throw AssertionError("blank example should fail")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+        try {
+            RuleEngine.appendFeedbackExample(config, "有效示例", "other")
+            throw AssertionError("invalid label should fail")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+        assertEquals(0, RuleEngine.removeFeedbackExample(config, 0).feedback.examples.size)
+        assertEquals(1, RuleEngine.removeFeedbackExample(config, 9).feedback.examples.size)
+
+        var many = RuleEngine.createDefaultConfig(spec)
+        for (index in 0 until RuleEngine.MAX_FEEDBACK_EXAMPLES) {
+            many = RuleEngine.appendFeedbackExample(many, "示例标题 $index", "block")
+        }
+        assertEquals(RuleEngine.MAX_FEEDBACK_EXAMPLES, many.feedback.examples.size)
+        try {
+            RuleEngine.appendFeedbackExample(many, "第 201 条示例", "block")
+            throw AssertionError("201st example should fail")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun normalizeConfigCleansAndRelabelsDuplicateFeedback() {
+        val config = RuleEngine.normalizeConfig(
+            JSONObject(
+                """
+                {
+                  "schemaVersion": 1,
+                  "groups": [],
+                  "feedback": {
+                    "examples": [
+                      {"text": "Alpha", "label": "block"},
+                      {"text": " alpha ", "label": "allow"},
+                      {"text": "", "label": "allow"},
+                      {"text": "Beta", "label": "invalid"}
+                    ]
+                  }
+                }
+                """.trimIndent(),
+            ),
+            spec,
+        )
+        assertEquals(listOf(FeedbackExample("alpha", "allow")), config.feedback.examples)
+    }
+
+    @Test
     fun normalizationFoldsWidthCaseSpacingAndSeparators() {
         assertEquals("男女对立", RuleEngine.normalizeText(" 男女　对立 "))
         assertEquals("男女对立", RuleEngine.normalizeText("男女·对立"))
@@ -129,11 +229,33 @@ class RuleEngineTest {
         val slang = merged.groups[1]
         assertEquals("阵营黑话", slang.name)
         assertEquals(false, slang.enabled)
-        assertTrue("旧黑话" in slang.words)
         assertTrue("女拳" in slang.words)
+        assertTrue("旧黑话" !in slang.words)
         assertEquals(1, slang.words.count { it == "普信男" })
         assertEquals("我的词", merged.groups.last().name)
         assertEquals(listOf("我的关键词"), merged.groups.last().words)
+    }
+
+    @Test
+    fun mergeMigratesLegacyPlainWordsIntoShippedContextRules() {
+        val legacy = RuleEngine.createDefaultConfig(spec)
+        val withLegacyWords = legacy.copy(
+            groups = legacy.groups.map { group ->
+                when (group.id) {
+                    "slang" -> group.copy(words = group.words + "拳师")
+                    "relationship" -> group.copy(words = group.words + "老公")
+                    else -> group
+                }
+            },
+        )
+        val merged = RuleEngine.mergeWithDefaults(
+            RuleEngine.parseConfig(RuleEngine.toJson(withLegacyWords), spec),
+            spec,
+        )
+        assertTrue("拳师" !in merged.groups.first { it.id == "slang" }.words)
+        assertTrue("老公" !in merged.groups.first { it.id == "relationship" }.words)
+        assertNull(RuleEngine.matchText(merged, "拳击教练是优秀拳师", "zhihu"))
+        assertNull(RuleEngine.matchText(merged, "我老公是程序员", "zhihu"))
     }
 
     @Test

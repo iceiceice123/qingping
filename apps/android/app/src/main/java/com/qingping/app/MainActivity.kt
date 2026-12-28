@@ -44,6 +44,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var addWordButton: MaterialButton
     private lateinit var customEmpty: TextView
     private lateinit var customChips: com.google.android.material.chip.ChipGroup
+    private lateinit var exampleInput: EditText
+    private lateinit var addBlockExampleButton: MaterialButton
+    private lateinit var addAllowExampleButton: MaterialButton
+    private lateinit var exampleEmpty: TextView
+    private lateinit var exampleChips: com.google.android.material.chip.ChipGroup
     private lateinit var versionText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +85,11 @@ class MainActivity : AppCompatActivity() {
         addWordButton = findViewById(R.id.add_word_button)
         customEmpty = findViewById(R.id.custom_empty)
         customChips = findViewById(R.id.custom_chips)
+        exampleInput = findViewById(R.id.example_input)
+        addBlockExampleButton = findViewById(R.id.add_block_example)
+        addAllowExampleButton = findViewById(R.id.add_allow_example)
+        exampleEmpty = findViewById(R.id.example_empty)
+        exampleChips = findViewById(R.id.example_chips)
         versionText = findViewById(R.id.version_text)
         versionText.text = getString(R.string.footer_version, BuildConfig.VERSION_NAME)
     }
@@ -99,6 +109,8 @@ class MainActivity : AppCompatActivity() {
         }
         serviceButton.setOnClickListener { openAccessibilitySettings() }
         addWordButton.setOnClickListener { addCustomWord() }
+        addBlockExampleButton.setOnClickListener { addExample("block") }
+        addAllowExampleButton.setOnClickListener { addExample("allow") }
         customFormInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 addCustomWord()
@@ -119,6 +131,7 @@ class MainActivity : AppCompatActivity() {
         renderTargets()
         renderRuleGroups()
         renderCustomWords()
+        renderExamples()
         refreshServiceStatus()
     }
 
@@ -167,10 +180,13 @@ class MainActivity : AppCompatActivity() {
             name.text = group.name
             desc.text = group.description.ifBlank { "命中以下任意关键词时折叠内容" }
             val scope = if (group.builtin) "内置分组" else "扩展分组"
-            summary.text = if (group.words.isEmpty()) {
-                "暂无关键词 · $scope"
+            val counts = ArrayList<String>()
+            if (group.words.isNotEmpty()) counts.add("${group.words.size} 个关键词")
+            if (group.rules.isNotEmpty()) counts.add("${group.rules.size} 条语境规则")
+            summary.text = if (counts.isEmpty()) {
+                "暂无规则 · $scope"
             } else {
-                "${group.words.size} 个关键词 · $scope · 点击查看"
+                "${counts.joinToString(" + ")} · $scope · 点击查看"
             }
 
             toggle.setOnCheckedChangeListener(null)
@@ -217,17 +233,70 @@ class MainActivity : AppCompatActivity() {
 
     private fun showGroupWords(groupId: String) {
         val group = config.groups.firstOrNull { it.id == groupId } ?: return
-        val words = if (group.words.isEmpty()) {
-            getString(R.string.group_empty_words)
-        } else {
-            group.words.joinToString(" · ")
+        val parts = ArrayList<String>()
+        if (group.words.isNotEmpty()) parts.add(group.words.joinToString(" · "))
+        for (rule in group.rules) {
+            parts.add("【语境规则】${rule.label}")
         }
-        val message = words + if (!group.enabled) getString(R.string.group_disabled_note) else ""
+        val content = if (parts.isEmpty()) getString(R.string.group_empty_words) else parts.joinToString("\n\n")
+        val message = content + if (!group.enabled) getString(R.string.group_disabled_note) else ""
         MaterialAlertDialogBuilder(this)
             .setTitle(group.name)
             .setMessage(message)
             .setPositiveButton(R.string.dialog_close, null)
             .show()
+    }
+
+    private fun renderExamples() {
+        val examples = config.feedback.examples
+        exampleChips.removeAllViews()
+        exampleEmpty.isVisible = examples.isEmpty()
+        exampleChips.isVisible = examples.isNotEmpty()
+
+        for ((index, example) in examples.withIndex()) {
+            val isBlock = example.label == "block"
+            val background = ColorStateList.valueOf(
+                ContextCompat.getColor(this, if (isBlock) R.color.qp_chip_bg else R.color.qp_amber_container),
+            )
+            val textColor = ContextCompat.getColor(
+                this,
+                if (isBlock) R.color.qp_chip_text else R.color.qp_on_amber_container,
+            )
+            val prefix = getString(if (isBlock) R.string.example_chip_block else R.string.example_chip_allow)
+            val chip = Chip(this).apply {
+                text = getString(R.string.example_chip_format, prefix, example.text)
+                isCheckable = false
+                isClickable = false
+                isCloseIconVisible = true
+                closeIconContentDescription = getString(R.string.chip_remove, example.text)
+                chipBackgroundColor = background
+                chipStrokeWidth = 0f
+                setTextColor(textColor)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                textSize = 12f
+                setOnCloseIconClickListener { removeExample(index) }
+            }
+            exampleChips.addView(chip)
+        }
+    }
+
+    private fun addExample(label: String) {
+        val raw = exampleInput.text?.toString().orEmpty()
+        val next = try {
+            RuleEngine.appendFeedbackExample(config, raw, label)
+        } catch (error: IllegalArgumentException) {
+            showMessage(error.message ?: getString(R.string.toast_empty_word))
+            return
+        }
+        exampleInput.text?.clear()
+        applyConfig(next)
+        showMessage(getString(if (label == "block") R.string.example_added_block else R.string.example_added_allow))
+    }
+
+    private fun removeExample(index: Int) {
+        if (index !in config.feedback.examples.indices) return
+        applyConfig(RuleEngine.removeFeedbackExample(config, index))
+        showMessage(getString(R.string.example_removed))
     }
 
     private fun addCustomWord() {

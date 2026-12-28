@@ -1,6 +1,6 @@
 {
   "name": "@qingping/extension",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "清屏网页端浏览器扩展（Chrome / Edge / Firefox）。",

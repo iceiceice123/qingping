@@ -343,6 +343,11 @@ main {
   border-radius: 6px;
 }
 
+.word-pill.rule-pill {
+  color: #735a2d;
+  background: #f7ecd7;
+}
+
 .switch {
   position: relative;
   flex: 0 0 auto;
@@ -414,6 +419,124 @@ main {
 
 .custom-panel {
   padding-bottom: 13px;
+}
+
+.panel-note {
+  margin: -2px 0 9px;
+  color: #8a928c;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.example-form textarea {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 10px;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  background: #faf8f3;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.example-form textarea::placeholder {
+  color: #a0a7a2;
+}
+
+.example-form textarea:focus {
+  border-color: #7da99d;
+  box-shadow: 0 0 0 3px rgba(30, 107, 92, 0.1);
+}
+
+.example-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.example-actions .btn {
+  flex: 1 1 0;
+  padding: 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.btn-secondary {
+  color: #735a2d;
+  background: #f7ecd7;
+  border-color: #ecd8b2;
+}
+
+.btn-secondary:hover {
+  background: #f1e2c5;
+}
+
+.example-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.example-item {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  padding: 7px 8px;
+  background: #f8f6f0;
+  border: 1px solid #eee8dd;
+  border-radius: 9px;
+}
+
+.example-label {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  border-radius: 5px;
+}
+
+.example-label.block {
+  color: #29493f;
+  background: #e4efea;
+}
+
+.example-label.allow {
+  color: #735a2d;
+  background: #f7e9ce;
+}
+
+.example-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: #48574f;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.example-remove {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: #8a928c;
+  font-size: 15px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+}
+
+.example-remove:hover {
+  color: var(--danger);
+  background: #f5e3de;
 }
 
 .custom-form {

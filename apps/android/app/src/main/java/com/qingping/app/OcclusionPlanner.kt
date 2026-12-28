@@ -27,7 +27,7 @@ object OcclusionPlanner {
         nodes: List<ScreenNode>,
         screenWidth: Int,
         screenHeight: Int,
-        config: AppConfig,
+        engine: CompiledEngine,
         targetId: String,
         density: Float,
     ): List<OcclusionRect> {
@@ -43,7 +43,7 @@ object OcclusionPlanner {
             val bounds = node.bounds
             if (bounds.width() <= 0 || bounds.height() <= 0) continue
             if (bounds.right <= 0 || bounds.left >= screenWidth || bounds.bottom <= 0 || bounds.top >= screenHeight) continue
-            val hit = RuleEngine.matchText(config, node.text, targetId) ?: continue
+            val hit = RuleEngine.matchText(engine, node.text, targetId) ?: continue
 
             var chosen = bounds
             var current = node.parent
@@ -64,7 +64,12 @@ object OcclusionPlanner {
             if (clipped.width() <= 0 || clipped.height() <= 0) continue
             val key = "${clipped.left},${clipped.top},${clipped.right},${clipped.bottom}"
             if (key !in byBounds) {
-                byBounds[key] = OcclusionRect(clipped, hit.groupName, hit.word)
+                byBounds[key] = OcclusionRect(
+                    bounds = clipped,
+                    groupName = hit.groupName,
+                    word = hit.word,
+                    snippet = node.text.take(RuleEngine.MAX_FEEDBACK_TEXT_CHARS),
+                )
             }
             if (byBounds.size >= MAX_RECTS) break
         }
@@ -76,4 +81,13 @@ object OcclusionPlanner {
             }
         }
     }
+
+    fun plan(
+        nodes: List<ScreenNode>,
+        screenWidth: Int,
+        screenHeight: Int,
+        config: AppConfig,
+        targetId: String,
+        density: Float,
+    ): List<OcclusionRect> = plan(nodes, screenWidth, screenHeight, RuleEngine.compile(config), targetId, density)
 }

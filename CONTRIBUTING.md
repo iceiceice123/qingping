@@ -26,6 +26,8 @@
 
 - 唯一规则源是 `shared/default-config.json`；不要手改 `packages/core/src/generated/` 或 `apps/android/.../assets/default-config.json`、`src/test/resources/` 里的同步副本。
 - 新增敏感词请说明它针对哪类引战/对立表达，尽量给出正反例，避免单字、常见正常词或地域/职业等无关标签。
+- 容易歧义的词优先写成语境规则：`any` / `all` / `none`；不要直接放进 `words`。内置分组由 spec 管理，升级时会整体采用新版词表与语境规则，用户对分组的开关保持不变。
+- 改动示例学习或规则判定时，请同时更新 JS 与 Kotlin 两套引擎，并在 `shared/fixtures/matching-cases.json` 增加跨端一致用例。
 - 新增匹配行为时，同步更新 `shared/fixtures/matching-cases.json`，让 JS 与 Kotlin 引擎同时通过。
 - `targets` 的 `id` 是持久化键，发布后不要改名；要下线应用可保留 id 并加迁移说明。
 

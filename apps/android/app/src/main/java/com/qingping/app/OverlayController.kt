@@ -21,6 +21,8 @@ import androidx.core.content.ContextCompat
 class OverlayController(private val service: AccessibilityService) {
     private val windowManager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private var container: FrameLayout? = null
+    private var feedbackChip: TextView? = null
+    private var feedbackClick: (() -> Unit)? = null
 
     fun attach() {
         if (container != null) return
@@ -53,9 +55,11 @@ class OverlayController(private val service: AccessibilityService) {
 
     fun clear() {
         container?.removeAllViews()
+        hideFeedbackChip()
     }
 
     fun detach() {
+        hideFeedbackChip()
         val root = container ?: return
         container = null
         try {
@@ -106,6 +110,81 @@ class OverlayController(private val service: AccessibilityService) {
                 topMargin = item.bounds.top
             }
             root.addView(label, params)
+        }
+    }
+
+    /**
+     * A single small, touchable badge that opens the false-positive feedback
+     * screen. Everything outside the badge still passes through to the feed.
+     */
+    fun showFeedbackChip(count: Int, onClick: () -> Unit) {
+        if (count <= 0) {
+            hideFeedbackChip()
+            return
+        }
+        feedbackClick = onClick
+        var chip = feedbackChip
+        if (chip == null) {
+            val density = service.resources.displayMetrics.density
+            val primary = ContextCompat.getColor(service, R.color.qp_primary)
+            val onPrimary = ContextCompat.getColor(service, R.color.qp_on_primary)
+            chip = TextView(service).apply {
+                setTextColor(onPrimary)
+                textSize = 12f
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setPadding(
+                    (10f * density).toInt(),
+                    (6f * density).toInt(),
+                    (10f * density).toInt(),
+                    (6f * density).toInt(),
+                )
+                background = GradientDrawable().apply {
+                    setColor(primary)
+                    cornerRadius = 999f * density
+                    setStroke((1f * density).toInt().coerceAtLeast(1), onPrimary)
+                }
+                elevation = 6f * density
+                isFocusable = true
+                isClickable = true
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                setOnClickListener { feedbackClick?.invoke() }
+            }
+            val metrics = service.resources.displayMetrics
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                x = (10f * density).toInt()
+                y = (metrics.heightPixels * 0.42f).toInt()
+                title = "QingPingFeedbackChip"
+            }
+            try {
+                windowManager.addView(chip, params)
+                feedbackChip = chip
+            } catch (error: RuntimeException) {
+                Log.w(TAG, "Unable to attach feedback chip", error)
+                feedbackChip = null
+                return
+            }
+        }
+        chip.text = service.getString(R.string.feedback_chip, count)
+        chip.contentDescription = service.getString(R.string.feedback_chip_description, count)
+    }
+
+    fun hideFeedbackChip() {
+        val chip = feedbackChip ?: return
+        feedbackChip = null
+        try {
+            windowManager.removeView(chip)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to remove feedback chip", error)
         }
     }
 

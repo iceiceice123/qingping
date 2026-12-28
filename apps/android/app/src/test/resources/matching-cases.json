@@ -107,6 +107,104 @@
           "words": []
         }
       ]
+    },
+    "advanced": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "targetStates": {
+        "bilibili": true,
+        "zhihu": true
+      },
+      "groups": [
+        {
+          "id": "relationship",
+          "name": "两性情感",
+          "description": "",
+          "enabled": true,
+          "builtin": true,
+          "words": [
+            "精神小妹"
+          ],
+          "rules": [
+            {
+              "id": "partner-role-context",
+              "label": "伴侣称呼 + 情感语境",
+              "any": [
+                "老公",
+                "老婆"
+              ],
+              "all": [
+                [
+                  "什么样的",
+                  "该不该",
+                  "才算",
+                  "才是"
+                ]
+              ],
+              "none": [
+                "红烧肉"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "slang",
+          "name": "阵营黑话",
+          "description": "",
+          "enabled": true,
+          "builtin": true,
+          "words": [],
+          "rules": [
+            {
+              "id": "quanshi-context",
+              "label": "拳师（性别语境）",
+              "any": [
+                "拳师"
+              ],
+              "all": [],
+              "none": [
+                "拳击",
+                "搏击",
+                "格斗",
+                "教练",
+                "比赛"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "marriage",
+          "name": "婚恋争议",
+          "description": "",
+          "enabled": true,
+          "builtin": true,
+          "words": [
+            "彩礼"
+          ],
+          "rules": []
+        },
+        {
+          "id": "custom",
+          "name": "自定义话题",
+          "description": "",
+          "enabled": true,
+          "builtin": false,
+          "words": [],
+          "rules": []
+        }
+      ],
+      "feedback": {
+        "examples": [
+          {
+            "text": "法院判决：彩礼返还纠纷普法",
+            "label": "allow"
+          },
+          {
+            "text": "男生该不该给女生买礼物",
+            "label": "block"
+          }
+        ]
+      }
     }
   },
   "cases": [
@@ -185,6 +283,76 @@
       "config": "fixture",
       "target": "bilibili",
       "text": "",
+      "expected": null
+    },
+    {
+      "name": "语境规则 any + all 命中",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "什么样的老公才是好老公啊?",
+      "expected": "伴侣称呼 + 情感语境"
+    },
+    {
+      "name": "语境规则缺少 all 不命中",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "我老公是程序员",
+      "expected": null
+    },
+    {
+      "name": "语境规则 any + all 命中且带正常上下文",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "老公该不该上交工资",
+      "expected": "伴侣称呼 + 情感语境"
+    },
+    {
+      "name": "语境规则 none 排除",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "什么样的老公才算好老公？红烧肉做法",
+      "expected": null
+    },
+    {
+      "name": "拳师在拳击语境被排除",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "拳击教练是优秀拳师",
+      "expected": null
+    },
+    {
+      "name": "拳师在性别语境命中",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "这些拳师又开始带节奏了",
+      "expected": "拳师（性别语境）"
+    },
+    {
+      "name": "误伤示例优先于关键词命中",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "法院判决：彩礼返还纠纷怎么处理",
+      "expected": null
+    },
+    {
+      "name": "误伤示例不影响无关关键词",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "天价彩礼又引热议",
+      "expected": "彩礼"
+    },
+    {
+      "name": "屏蔽示例泛化到相似标题",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "男生该不该给女生准备礼物",
+      "expected": "类似你的屏蔽示例"
+    },
+    {
+      "name": "无关内容不会被示例误伤",
+      "config": "advanced",
+      "target": "zhihu",
+      "text": "今天中午吃什么",
       "expected": null
     }
   ]

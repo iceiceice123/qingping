@@ -4,12 +4,16 @@ import test from 'node:test';
 import {
   DEFAULT_SPEC,
   LIMITS,
+  appendFeedbackExample,
+  compileEngine,
+  countRuleItems,
   countWords,
   createDefaultConfig,
   matchText,
   mergeWithDefaults,
   normalizeConfig,
   normalizeText,
+  removeFeedbackExample,
   sanitizeWord,
 } from '../src/index.js';
 
@@ -40,6 +44,77 @@ test('default rules catch relationship-feed examples without catching fitness', 
   assert.equal(matchText(config, '怎么找精神小妹?怎么追?', 'zhihu')?.word, '精神小妹');
   assert.equal(matchText(config, '什么样的老公才是好老公啊?', 'zhihu')?.word, '好老公');
   assert.equal(matchText(config, '为什么我认真撸铁大半年，肌肉变化却不明显?', 'zhihu'), null);
+});
+
+test('default context rules require co-occurring context and honor exclusions', () => {
+  const config = createDefaultConfig();
+  assert.equal(matchText(config, '我老公是程序员', 'zhihu'), null);
+  assert.equal(matchText(config, '男朋友生日送什么', 'zhihu'), null);
+  assert.equal(matchText(config, '老公该不该上交工资', 'zhihu')?.word, '伴侣称呼 + 情感语境');
+  assert.equal(matchText(config, '什么样的老公才是好老公啊?', 'zhihu')?.word, '好老公');
+  assert.equal(matchText(config, '拳击教练是优秀拳师', 'zhihu'), null);
+  assert.equal(matchText(config, '这些拳师又开始带节奏了', 'zhihu')?.word, '拳师（性别语境）');
+  assert.equal(countRuleItems(config), 108);
+});
+
+test('compiled engine reuses precomputed rules and examples', () => {
+  let config = createDefaultConfig();
+  config = appendFeedbackExample(config, '男生该不该给女生买礼物', 'block');
+  const compiled = compileEngine(config);
+  assert.equal(matchText(compiled, '男生该不该给女生准备礼物', 'zhihu')?.word, '类似你的屏蔽示例');
+  assert.equal(matchText(compiled, '今天中午吃什么', 'zhihu'), null);
+  assert.equal(matchText(compiled, '男生该不该给女生准备礼物', 'bilibili')?.source, 'example');
+});
+
+test('allow feedback overrides matching keywords and can be relabelled', () => {
+  let config = appendFeedbackExample(createDefaultConfig(), '法院判决：彩礼返还纠纷普法', 'allow');
+  assert.equal(matchText(config, '法院判决：彩礼返还纠纷怎么处理', 'zhihu'), null);
+  assert.equal(matchText(config, '天价彩礼又引热议', 'zhihu')?.word, '彩礼');
+
+  config = appendFeedbackExample(config, '法院判决：彩礼返还纠纷普法', 'block');
+  assert.equal(config.feedback.examples.length, 1);
+  assert.equal(config.feedback.examples[0].label, 'block');
+  assert.equal(matchText(config, '法院判决：彩礼返还纠纷怎么处理', 'zhihu')?.word, '彩礼');
+
+  config = appendFeedbackExample(config, '法院判决：彩礼返还纠纷普法', 'allow');
+  assert.equal(matchText(config, '法院判决：彩礼返还纠纷怎么处理', 'zhihu'), null);
+});
+
+test('feedback examples validate, deduplicate, remove and enforce limits', () => {
+  let config = createDefaultConfig();
+  config = appendFeedbackExample(config, '  示例\u200b  A  ', 'block');
+  assert.deepEqual(config.feedback.examples, [{ text: '示例 A', label: 'block' }]);
+  assert.throws(() => appendFeedbackExample(config, '   ', 'allow'), /请输入/);
+  assert.throws(() => appendFeedbackExample(config, '有效示例', 'other'), /示例类型无效/);
+  assert.equal(removeFeedbackExample(config, 0).feedback.examples.length, 0);
+  assert.equal(removeFeedbackExample(config, 9).feedback.examples.length, 1);
+
+  let many = createDefaultConfig();
+  for (let index = 0; index < LIMITS.maxFeedbackExamples; index += 1) {
+    many = appendFeedbackExample(many, `示例标题 ${index}`, 'block');
+  }
+  assert.equal(many.feedback.examples.length, LIMITS.maxFeedbackExamples);
+  assert.throws(() => appendFeedbackExample(many, '第 201 条示例', 'block'), /200/);
+});
+
+test('normalizeConfig cleans and relabels duplicate feedback examples', () => {
+  const config = normalizeConfig({
+    schemaVersion: 1,
+    groups: [],
+    feedback: {
+      examples: [
+        { text: 'Alpha', label: 'block' },
+        { text: ' alpha ', label: 'allow' },
+        { text: '', label: 'allow' },
+        { text: 'Beta', label: 'invalid' },
+      ],
+    },
+  });
+  assert.deepEqual(config.feedback.examples, [{ text: 'alpha', label: 'allow' }]);
+  assert.throws(
+    () => normalizeConfig({ schemaVersion: 1, groups: [], feedback: { examples: new Array(201).fill({ text: 'x', label: 'block' }) } }),
+    /200/,
+  );
 });
 
 test('shared parity fixture matches on the JavaScript engine', () => {
@@ -118,11 +193,22 @@ test('mergeWithDefaults preserves choices, refreshes built-ins and keeps extras'
   assert.deepEqual(merged.groups.map((group) => group.id), ['core', 'slang', 'marriage', 'rhetoric', 'relationship', 'extra', 'custom']);
   assert.equal(merged.groups[1].name, '阵营黑话');
   assert.equal(merged.groups[1].enabled, false);
-  assert.ok(merged.groups[1].words.includes('旧黑话'));
   assert.ok(merged.groups[1].words.includes('女拳'));
+  assert.ok(!merged.groups[1].words.includes('旧黑话'));
   assert.equal(merged.groups[1].words.filter((word) => word === '普信男').length, 1);
   assert.equal(merged.groups.at(-1).name, '我的词');
   assert.deepEqual(merged.groups.at(-1).words, ['我的关键词']);
+});
+
+test('mergeWithDefaults migrates legacy plain words into shipped context rules', () => {
+  const legacy = createDefaultConfig();
+  legacy.groups.find((group) => group.id === 'slang').words.push('拳师');
+  legacy.groups.find((group) => group.id === 'relationship').words.push('老公');
+  const merged = mergeWithDefaults(JSON.parse(JSON.stringify(legacy)));
+  assert.ok(!merged.groups.find((group) => group.id === 'slang').words.includes('拳师'));
+  assert.ok(!merged.groups.find((group) => group.id === 'relationship').words.includes('老公'));
+  assert.equal(matchText(merged, '拳击教练是优秀拳师', 'zhihu'), null);
+  assert.equal(matchText(merged, '我老公是程序员', 'zhihu'), null);
 });
 
 test('mergeWithDefaults does not add custom words twice after a round trip', () => {

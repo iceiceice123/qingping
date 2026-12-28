@@ -61,7 +61,7 @@ B2:97:BE:98:B4:34:D5:62:0F:30:E7:61:7C:01:1C:D8:B8:95:1A:55:59:19:E8:E1:E9:97:18
 
   ```bash
   keytool -printcert -file docs/qingping-release-cert.pem
-  apksigner verify --print-certs qingping-android-v0.1.1.apk
+  apksigner verify --print-certs qingping-android-v0.2.0.apk
   ```
 
   两者的 SHA-256 应完全一致。

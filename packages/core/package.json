@@ -1,6 +1,6 @@
 {
   "name": "@qingping/core",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "清屏共享规则引擎：配置归一化、默认值合并与文本匹配。",
   "main": "src/index.js",

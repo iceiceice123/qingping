@@ -18,6 +18,7 @@ data class RuleGroupSpec(
     val description: String,
     val enabled: Boolean,
     val words: List<String>,
+    val rules: List<ContextRule> = emptyList(),
 )
 
 data class DefaultSpec(
@@ -34,6 +35,24 @@ data class RuleGroup(
     val enabled: Boolean,
     val builtin: Boolean,
     val words: List<String>,
+    val rules: List<ContextRule> = emptyList(),
+)
+
+data class ContextRule(
+    val id: String,
+    val label: String,
+    val any: List<String>,
+    val all: List<List<String>>,
+    val none: List<String>,
+)
+
+data class FeedbackExample(
+    val text: String,
+    val label: String,
+)
+
+data class FeedbackConfig(
+    val examples: List<FeedbackExample> = emptyList(),
 )
 
 data class AppConfig(
@@ -41,12 +60,14 @@ data class AppConfig(
     val enabled: Boolean,
     val targetStates: Map<String, Boolean>,
     val groups: List<RuleGroup>,
+    val feedback: FeedbackConfig = FeedbackConfig(),
 )
 
 data class RuleMatch(
     val groupId: String,
     val groupName: String,
     val word: String,
+    val source: String = "rule",
 )
 
 data class Box(
@@ -88,4 +109,5 @@ data class OcclusionRect(
     val bounds: Box,
     val groupName: String,
     val word: String,
+    val snippet: String = "",
 )

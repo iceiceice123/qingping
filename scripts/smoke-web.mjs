@@ -41,7 +41,10 @@ const mockChrome = (stored) => `
   window.__qpMessages = [];
   window.chrome = {
     storage: {
-      local: { get(key, callback) { setTimeout(() => callback({ qingpingConfig: ${JSON.stringify(stored)} }), 0); } },
+      local: {
+        get(key, callback) { setTimeout(() => callback({ qingpingConfig: ${JSON.stringify(stored)} }), 0); },
+        set(value, callback) { window.__qpStored = value; if (callback) callback(); }
+      },
       onChanged: { addListener() {} }
     },
     runtime: {
@@ -63,7 +66,7 @@ const defaultLike = {
   ],
 };
 
-const biliPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${contentCss}</style></head>
+const biliPage = (clickFeedback = false) => `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>${contentCss}</style></head>
 <body>
   <main id="feed">
     <article class="feed-card" id="safe"><div class="bili-video-card"><h3>今天吃什么</h3></div></article>
@@ -86,6 +89,20 @@ const biliPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
       const last = window.__qpMessages[window.__qpMessages.length - 1];
       document.body.setAttribute('data-qp-count', String(last ? last.count : 'none'));
     }, 1000);
+    ${
+      clickFeedback
+        ? `setTimeout(() => {
+      const host = document.querySelector('.qingping-placeholder');
+      host.shadowRoot.querySelector('button.danger').click();
+    }, 700);
+    setTimeout(() => {
+      const last = window.__qpMessages[window.__qpMessages.length - 1];
+      document.body.setAttribute('data-qp-count', String(last ? last.count : 'none'));
+      const example = window.__qpStored?.qingpingConfig?.feedback?.examples?.[0];
+      document.body.setAttribute('data-qp-example-label', example ? example.label : 'none');
+    }, 1250);`
+        : ''
+    }
   </script>
 </body></html>`;
 
@@ -110,7 +127,7 @@ const server = http.createServer((req, res) => {
   }
   const host = String(req.headers.host || '').split(':')[0];
   let body = null;
-  if (host === 'www.bilibili.com') body = biliPage;
+  if (host === 'www.bilibili.com') body = biliPage(url.pathname === '/feedback');
   else if (host === 'www.zhihu.com') body = zhihuPage(url.pathname === '/off');
   res.writeHead(body ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
   res.end(body ?? 'not found');
@@ -178,16 +195,25 @@ try {
   check('bilibili comments are untouched', isHidden(bili, 'comment'), false);
   check('bilibili dynamically inserted card is hidden', isHidden(bili, 'dynamic'), true);
   check('bilibili hidden count is reported', /data-qp-count="4"/.test(bili), true);
+  check('bilibili renders one placeholder per folded card', (bili.match(/class="qingping-placeholder"/g) || []).length === 4, true);
+
+  const feedback = await dump(`http://www.bilibili.com:${port}/feedback`);
+  check('clicking 误伤 reveals the card', isHidden(feedback, 'match-outer'), false);
+  check('clicking 误伤 stores an allow example', /data-qp-example-label="allow"/.test(feedback), true);
+  check('clicking 误伤 decrements the hidden count', /data-qp-count="3"/.test(feedback), true);
+  check('clicking 误伤 removes its placeholder', (feedback.match(/class="qingping-placeholder"/g) || []).length === 3, true);
 
   const zhihu = await dump(`http://www.zhihu.com:${port}/feed`);
   check('zhihu safe card stays visible', isHidden(zhihu, 'safe'), false);
   check('zhihu matching card is hidden', isHidden(zhihu, 'match'), true);
   check('zhihu custom keyword search card is hidden', isHidden(zhihu, 'search-custom'), true);
   check('zhihu answers are untouched', isHidden(zhihu, 'answer'), false);
+  check('zhihu renders placeholders for folded cards', (zhihu.match(/class="qingping-placeholder"/g) || []).length === 2, true);
 
   const zhihuOff = await dump(`http://www.zhihu.com:${port}/off`);
   check('disabled zhihu target hides nothing', isHidden(zhihuOff, 'match'), false);
   check('disabled zhihu target leaves custom card visible', isHidden(zhihuOff, 'search-custom'), false);
+  check('disabled zhihu target renders no placeholders', (zhihuOff.match(/class="qingping-placeholder"/g) || []).length === 0, true);
   console.log('smoke-web: all checks passed');
 } finally {
   server.close();

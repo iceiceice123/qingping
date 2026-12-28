@@ -1,14 +1,16 @@
 import {
   DEFAULT_SPEC,
   LIMITS,
+  appendFeedbackExample,
   createDefaultConfig,
   mergeWithDefaults,
   normalizeText,
+  removeFeedbackExample,
   sanitizeWord,
 } from '@qingping/core';
 
 const STORAGE_KEY = 'qingpingConfig';
-const version = '0.1.1';
+const version = '0.2.0';
 const previewMode = new URLSearchParams(location.search).has('preview');
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +26,12 @@ const els = {
   customChips: $('customChips'),
   customEmpty: $('customEmpty'),
   customCount: $('customCount'),
+  exampleForm: $('exampleForm'),
+  exampleInput: $('exampleInput'),
+  addAllowExample: $('addAllowExample'),
+  exampleEmpty: $('exampleEmpty'),
+  exampleList: $('exampleList'),
+  exampleCount: $('exampleCount'),
   exportBtn: $('exportBtn'),
   importBtn: $('importBtn'),
   importInput: $('importInput'),
@@ -194,24 +202,31 @@ function renderGroups() {
 
     const desc = document.createElement('span');
     desc.className = 'row-desc';
-    desc.textContent = group.description || `命中以下任意关键词时折叠内容`;
+    desc.textContent = group.description || '命中关键词或语境规则时折叠内容';
 
     copy.append(title, desc);
 
-    if (group.words.length > 0) {
+    const terms = [
+      ...group.words.map((word) => ({ kind: 'word', text: word })),
+      ...(group.rules || []).map((rule) => ({ kind: 'rule', text: rule.label })),
+    ];
+    if (terms.length > 0) {
       const details = document.createElement('details');
       const summary = document.createElement('summary');
       const preview = document.createElement('span');
       preview.className = 'word-preview';
-      const shown = group.words.slice(0, 3).join(' · ');
-      preview.textContent = group.words.length > 3 ? `${shown} 等 ${group.words.length} 个词` : shown;
+      const shown = terms
+        .slice(0, 3)
+        .map((term) => (term.kind === 'rule' ? `语境·${term.text}` : term.text))
+        .join(' · ');
+      preview.textContent = terms.length > 3 ? `${shown} 等 ${terms.length} 条规则` : shown;
       summary.append(preview);
       const cloud = document.createElement('div');
       cloud.className = 'word-cloud';
-      for (const word of group.words) {
+      for (const term of terms) {
         const pill = document.createElement('span');
-        pill.className = 'word-pill';
-        pill.textContent = word;
+        pill.className = term.kind === 'rule' ? 'word-pill rule-pill' : 'word-pill';
+        pill.textContent = term.kind === 'rule' ? `语境 · ${term.text}` : term.text;
         cloud.append(pill);
       }
       details.append(summary, cloud);
@@ -260,11 +275,42 @@ function renderCustom() {
   }
 }
 
+function renderExamples() {
+  const examples = config.feedback?.examples || [];
+  els.exampleCount.textContent = `${examples.length} / ${LIMITS.maxFeedbackExamples}`;
+  els.exampleEmpty.hidden = examples.length > 0;
+  els.exampleList.replaceChildren();
+
+  examples.forEach((example, index) => {
+    const item = document.createElement('div');
+    item.className = 'example-item';
+    const label = document.createElement('span');
+    label.className = `example-label ${example.label}`;
+    label.textContent = example.label === 'block' ? '屏蔽' : '误伤';
+    const text = document.createElement('span');
+    text.className = 'example-text';
+    text.textContent = example.text;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'example-remove';
+    remove.textContent = '×';
+    remove.title = '移除这条示例';
+    remove.setAttribute('aria-label', `移除示例：${example.text}`);
+    remove.addEventListener('click', () => {
+      const next = removeFeedbackExample(config, index);
+      void applyConfig(next, '已移除示例');
+    });
+    item.append(label, text, remove);
+    els.exampleList.append(item);
+  });
+}
+
 function render() {
   els.master.checked = config.enabled;
   renderTargets();
   renderGroups();
   renderCustom();
+  renderExamples();
   els.versionText.textContent = `v${version}`;
   updateStatusView();
 }
@@ -316,6 +362,19 @@ function addCustomWord() {
   );
   els.customInput.value = '';
   void applyConfig({ ...config, groups: nextGroups }, `已添加「${word}」`);
+}
+
+function addExample(label) {
+  const raw = els.exampleInput.value;
+  let next;
+  try {
+    next = appendFeedbackExample(config, raw, label);
+  } catch (error) {
+    showToast(error.message || '无法添加示例');
+    return;
+  }
+  els.exampleInput.value = '';
+  void applyConfig(next, label === 'block' ? '已加入屏蔽示例，类似内容会更积极屏蔽' : '已加入误伤示例，类似内容会放行');
 }
 
 function exportConfig() {
@@ -390,6 +449,12 @@ els.customForm.addEventListener('submit', (event) => {
   event.preventDefault();
   addCustomWord();
 });
+
+els.exampleForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  addExample('block');
+});
+els.addAllowExample.addEventListener('click', () => addExample('allow'));
 
 els.exportBtn.addEventListener('click', exportConfig);
 els.importBtn.addEventListener('click', () => {

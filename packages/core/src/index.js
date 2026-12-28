@@ -5,13 +5,27 @@ export { DEFAULT_SPEC };
 export const LIMITS = Object.freeze({
   maxGroups: 64,
   maxWordsPerGroup: 400,
+  maxRulesPerGroup: 100,
+  maxRuleAllGroups: 20,
   maxWordChars: 48,
   maxGroupNameChars: 32,
   maxGroupDescriptionChars: 120,
   maxCustomWords: 100,
+  maxFeedbackExamples: 200,
+  maxFeedbackTextChars: 240,
+});
+
+// Cosine similarity on normalized character bigrams. Allow examples are
+// checked first so a false-positive label can veto a literal keyword match.
+export const FEEDBACK_THRESHOLDS = Object.freeze({
+  allow: 0.42,
+  allowTolerance: 0.04,
+  block: 0.38,
+  blockMargin: 0.08,
 });
 
 const GROUP_ID_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
+const RULE_ID_PATTERN = /^[a-zA-Z0-9_-]{1,60}$/;
 const INVISIBLE_CHARS = /[\u0000-\u001F\u007F\u200B-\u200D\u2060\uFEFF]/g;
 const SEPARATORS = /[\s\u200B-\u200D\u2060\uFEFF·•・\-_—–\/\\|]+/g;
 
@@ -42,8 +56,8 @@ export function sanitizeWord(value) {
     .trim();
 }
 
-function sanitizeName(value, fallback) {
-  const cleaned = sanitizeWord(value).slice(0, LIMITS.maxGroupNameChars);
+function sanitizeName(value, fallback, maxChars = LIMITS.maxGroupNameChars) {
+  const cleaned = sanitizeWord(value).slice(0, maxChars);
   return cleaned || fallback;
 }
 
@@ -74,6 +88,80 @@ function cleanWords(rawWords) {
   return words;
 }
 
+/**
+ * Context rules are `any` (at least one), `all` (every inner array has at
+ * least one hit) and `none` (any hit vetoes the rule). `all` and `none` can be
+ * empty; at least one of `any` or `all` must be usable.
+ */
+function cleanRules(rawRules) {
+  if (!Array.isArray(rawRules)) return [];
+  const rules = [];
+  const seenIds = new Set();
+  const limit = Math.min(rawRules.length, LIMITS.maxRulesPerGroup);
+
+  for (let index = 0; index < limit; index += 1) {
+    const raw = rawRules[index];
+    if (!isRecord(raw)) continue;
+
+    const any = cleanWords(raw.any);
+    const all = [];
+    if (Array.isArray(raw.all)) {
+      for (const required of raw.all.slice(0, LIMITS.maxRuleAllGroups)) {
+        const words = cleanWords(required);
+        if (words.length > 0) all.push(words);
+      }
+    }
+    const none = cleanWords(raw.none);
+    if (any.length === 0 && all.length === 0) continue;
+
+    const baseId = typeof raw.id === 'string' && RULE_ID_PATTERN.test(raw.id.trim())
+      ? raw.id.trim()
+      : `rule-${index + 1}`;
+    let id = baseId;
+    let suffix = 2;
+    while (seenIds.has(id)) {
+      id = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    seenIds.add(id);
+
+    rules.push({
+      id,
+      label: sanitizeName(raw.label ?? raw.name, `语境规则 ${index + 1}`),
+      any,
+      all,
+      none,
+    });
+  }
+  return rules;
+}
+
+function normalizeFeedback(rawFeedback) {
+  const examples = [];
+  if (!isRecord(rawFeedback) || rawFeedback.examples === undefined) return { examples };
+  if (!Array.isArray(rawFeedback.examples)) throw new Error('feedback.examples 必须是数组');
+  if (rawFeedback.examples.length > LIMITS.maxFeedbackExamples) {
+    throw new Error(`示例最多保存 ${LIMITS.maxFeedbackExamples} 条`);
+  }
+
+  const indexByNormalized = new Map();
+  for (const rawExample of rawFeedback.examples) {
+    if (!isRecord(rawExample)) continue;
+    const label = rawExample.label === 'block' || rawExample.label === 'allow' ? rawExample.label : null;
+    if (!label) continue;
+    const text = sanitizeWord(rawExample.text).slice(0, LIMITS.maxFeedbackTextChars);
+    const normalized = normalizeText(text);
+    if (!normalized || normalized.length > LIMITS.maxFeedbackTextChars) continue;
+    if (indexByNormalized.has(normalized)) {
+      examples[indexByNormalized.get(normalized)] = { text, label };
+    } else {
+      indexByNormalized.set(normalized, examples.length);
+      examples.push({ text, label });
+    }
+  }
+  return { examples };
+}
+
 function specTargets(spec) {
   return Array.isArray(spec?.targets) ? spec.targets.filter((target) => isRecord(target) && typeof target.id === 'string') : [];
 }
@@ -87,6 +175,7 @@ function normalizeSpecGroup(rawGroup, index = 0) {
     enabled: rawGroup.enabled !== false,
     builtin: true,
     words: cleanWords(rawGroup.words),
+    rules: cleanRules(rawGroup.rules),
   };
 }
 
@@ -98,6 +187,7 @@ function defaultCustomGroup() {
     enabled: true,
     builtin: false,
     words: [],
+    rules: [],
   };
 }
 
@@ -135,6 +225,7 @@ export function normalizeConfig(raw, spec = DEFAULT_SPEC) {
       enabled: rawGroup.enabled !== false,
       builtin: rawGroup.builtin === true,
       words: cleanWords(rawGroup.words),
+      rules: cleanRules(rawGroup.rules),
     });
   }
 
@@ -144,6 +235,7 @@ export function normalizeConfig(raw, spec = DEFAULT_SPEC) {
     enabled: raw.enabled !== false,
     targetStates,
     groups,
+    feedback: normalizeFeedback(raw.feedback),
   };
 }
 
@@ -151,7 +243,8 @@ export function normalizeConfig(raw, spec = DEFAULT_SPEC) {
  * Merge persisted settings with the current default spec:
  * - built-in groups are kept in spec order and receive newly shipped words;
  * - saved on/off choices survive upgrades;
- * - unknown/custom groups are preserved after built-ins;
+ * - built-in context rules follow the shipped spec;
+ * - unknown/custom groups and local feedback examples are preserved;
  * - the "custom" group always exists and stays last.
  */
 export function mergeWithDefaults(raw, spec = DEFAULT_SPEC) {
@@ -164,22 +257,16 @@ export function mergeWithDefaults(raw, spec = DEFAULT_SPEC) {
   const mergedBuiltins = specGroups.map((specGroup) => {
     const saved = savedById.get(specGroup.id);
     if (!saved) return specGroup;
-
-    const words = [...saved.words];
-    const seen = new Set(words.map((word) => normalizeText(word)));
-    for (const word of specGroup.words) {
-      const normalizedWord = normalizeText(word);
-      if (normalizedWord && !seen.has(normalizedWord)) {
-        seen.add(normalizedWord);
-        words.push(word);
-      }
-    }
     return {
       ...saved,
       name: specGroup.name,
       description: specGroup.description,
       builtin: true,
-      words,
+      // Built-in groups are spec-managed: words can move between high-confidence
+      // lists and context rules in a new release, so always adopt the shipped
+      // built-in definition while keeping the saved on/off choice.
+      words: specGroup.words,
+      rules: specGroup.rules,
     };
   });
   const extras = normalized.groups.filter((group) => !specIds.has(group.id) && group.id !== 'custom');
@@ -200,32 +287,162 @@ export function createDefaultConfig(spec = DEFAULT_SPEC) {
     .filter(isRecord)
     .map((group, index) => normalizeSpecGroup(group, index));
   groups.push(defaultCustomGroup());
-  return { schemaVersion: 1, enabled: true, targetStates, groups };
+  return {
+    schemaVersion: 1,
+    enabled: true,
+    targetStates,
+    groups,
+    feedback: { examples: [] },
+  };
+}
+
+function normalizeExampleText(value) {
+  return sanitizeWord(value).slice(0, LIMITS.maxFeedbackTextChars);
 }
 
 /**
- * Return the first matching rule, or null when filtering is off for this
- * target. Group order, then word order, decides which rule is reported.
+ * Add or relabel a local feedback example. The same normalized text replaces
+ * its previous label rather than creating duplicates.
  */
-export function matchText(engine, text, targetId) {
-  if (!isRecord(engine) || engine.enabled === false) return null;
-  if (typeof targetId !== 'string' || engine.targetStates?.[targetId] !== true) return null;
+export function appendFeedbackExample(config, text, label) {
+  if (label !== 'block' && label !== 'allow') throw new Error('示例类型无效');
+  const cleaned = normalizeExampleText(text);
+  const normalized = normalizeText(cleaned);
+  if (!normalized) throw new Error('请输入一条示例标题或内容');
+
+  const current = normalizeFeedback(config?.feedback);
+  const examples = current.examples.map((example) => ({ ...example }));
+  const existingIndex = examples.findIndex((example) => normalizeText(example.text) === normalized);
+  if (existingIndex >= 0) {
+    examples[existingIndex] = { text: cleaned, label };
+  } else {
+    if (examples.length >= LIMITS.maxFeedbackExamples) {
+      throw new Error(`示例最多保存 ${LIMITS.maxFeedbackExamples} 条`);
+    }
+    examples.push({ text: cleaned, label });
+  }
+  return { ...config, feedback: { examples } };
+}
+
+export function removeFeedbackExample(config, index) {
+  const current = normalizeFeedback(config?.feedback);
+  if (!Number.isInteger(index) || index < 0 || index >= current.examples.length) return config;
+  return {
+    ...config,
+    feedback: { examples: current.examples.filter((_, itemIndex) => itemIndex !== index) },
+  };
+}
+
+function bigrams(normalized) {
+  const grams = new Set();
+  if (!normalized) return grams;
+  if (normalized.length === 1) {
+    grams.add(normalized);
+    return grams;
+  }
+  for (let index = 0; index < normalized.length - 1; index += 1) {
+    grams.add(normalized.slice(index, index + 2));
+  }
+  return grams;
+}
+
+/**
+ * Precompute normalized rules and feedback bigram sets. Content scripts and
+ * Android should compile once per config change, then call matchText per card.
+ */
+export function compileEngine(config) {
+  const rawExamples = Array.isArray(config?.feedback?.examples) ? config.feedback.examples : [];
+  const examples = rawExamples
+    .filter((example) => isRecord(example) && (example.label === 'block' || example.label === 'allow'))
+    .map((example) => ({
+      text: example.text,
+      label: example.label,
+      grams: bigrams(normalizeText(example.text)),
+    }))
+    .filter((example) => example.grams.size > 0);
+
+  return {
+    __qingpingCompiled: true,
+    config,
+    groups: (Array.isArray(config?.groups) ? config.groups : []).map((group) => ({
+      id: group.id,
+      name: group.name || group.id,
+      enabled: group.enabled !== false,
+      words: (Array.isArray(group.words) ? group.words : [])
+        .map((raw) => ({ raw, norm: normalizeText(raw) }))
+        .filter((word) => word.norm),
+      rules: (Array.isArray(group.rules) ? group.rules : []).map((rule) => ({
+        id: rule.id,
+        label: rule.label || rule.id,
+        any: (Array.isArray(rule.any) ? rule.any : []).map(normalizeText).filter(Boolean),
+        all: (Array.isArray(rule.all) ? rule.all : [])
+          .map((required) => (Array.isArray(required) ? required : []).map(normalizeText).filter(Boolean))
+          .filter((required) => required.length > 0),
+        none: (Array.isArray(rule.none) ? rule.none : []).map(normalizeText).filter(Boolean),
+      })),
+    })),
+    blockExamples: examples.filter((example) => example.label === 'block'),
+    allowExamples: examples.filter((example) => example.label === 'allow'),
+  };
+}
+
+function maxSimilarity(grams, examples) {
+  let best = 0;
+  if (grams.size === 0) return best;
+  for (const example of examples) {
+    const other = example.grams;
+    if (other.size === 0) continue;
+    const [small, large] = grams.size <= other.size ? [grams, other] : [other, grams];
+    let overlap = 0;
+    for (const gram of small) {
+      if (large.has(gram)) overlap += 1;
+    }
+    const similarity = overlap / Math.sqrt(grams.size * other.size);
+    if (similarity > best) best = similarity;
+  }
+  return best;
+}
+
+/**
+ * Return the first match, or null when filtering is off / allowed by feedback.
+ * Order: feedback allow veto → keyword/context rules → feedback block examples.
+ */
+export function matchText(engineOrConfig, text, targetId) {
+  const engine = engineOrConfig?.__qingpingCompiled === true
+    ? engineOrConfig
+    : compileEngine(engineOrConfig);
+  const config = engine.config;
+  if (!isRecord(config) || config.enabled === false) return null;
+  if (typeof targetId !== 'string' || config.targetStates?.[targetId] !== true) return null;
 
   const haystack = normalizeText(text);
   if (!haystack) return null;
+  const grams = bigrams(haystack);
+  const allowScore = maxSimilarity(grams, engine.allowExamples);
+  const blockScore = maxSimilarity(grams, engine.blockExamples);
+  if (allowScore >= FEEDBACK_THRESHOLDS.allow && allowScore >= blockScore - FEEDBACK_THRESHOLDS.allowTolerance) {
+    return null;
+  }
 
-  for (const group of Array.isArray(engine.groups) ? engine.groups : []) {
-    if (!isRecord(group) || group.enabled === false) continue;
-    for (const word of Array.isArray(group.words) ? group.words : []) {
-      const needle = normalizeText(word);
-      if (needle && haystack.includes(needle)) {
-        return {
-          groupId: group.id,
-          groupName: group.name || group.id,
-          word,
-        };
+  for (const group of engine.groups) {
+    if (!group.enabled) continue;
+    for (const word of group.words) {
+      if (haystack.includes(word.norm)) {
+        return { groupId: group.id, groupName: group.name, word: word.raw, source: 'rule' };
       }
     }
+    for (const rule of group.rules) {
+      const anyOk = rule.any.length === 0 || rule.any.some((term) => haystack.includes(term));
+      if (!anyOk) continue;
+      const allOk = rule.all.every((required) => required.some((term) => haystack.includes(term)));
+      if (!allOk) continue;
+      if (rule.none.some((term) => haystack.includes(term))) continue;
+      return { groupId: group.id, groupName: group.name, word: rule.label, source: 'rule' };
+    }
+  }
+
+  if (blockScore >= FEEDBACK_THRESHOLDS.block && blockScore >= allowScore + FEEDBACK_THRESHOLDS.blockMargin) {
+    return { groupId: 'feedback', groupName: '本地示例学习', word: '类似你的屏蔽示例', source: 'example' };
   }
   return null;
 }
@@ -233,6 +450,15 @@ export function matchText(engine, text, targetId) {
 export function countWords(engine) {
   return (Array.isArray(engine?.groups) ? engine.groups : []).reduce(
     (total, group) => total + (Array.isArray(group.words) ? group.words.length : 0),
+    0,
+  );
+}
+
+export function countRuleItems(engine) {
+  return (Array.isArray(engine?.groups) ? engine.groups : []).reduce(
+    (total, group) => total
+      + (Array.isArray(group.words) ? group.words.length : 0)
+      + (Array.isArray(group.rules) ? group.rules.length : 0),
     0,
   );
 }

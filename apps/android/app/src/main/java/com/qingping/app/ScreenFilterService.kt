@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat
 class ScreenFilterService : AccessibilityService() {
     private lateinit var spec: DefaultSpec
     private var config: AppConfig? = null
+    private var compiled: CompiledEngine? = null
     private var overlay: OverlayController? = null
     private var activePackage: String? = null
     private var receiverRegistered = false
@@ -37,15 +39,21 @@ class ScreenFilterService : AccessibilityService() {
     private val configReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != RuleStore.ACTION_CONFIG_CHANGED) return
-            config = RuleStore.load(this@ScreenFilterService)
+            reloadConfig()
             scheduleScan(0)
         }
+    }
+
+    private fun reloadConfig() {
+        val loaded = RuleStore.load(this)
+        config = loaded
+        compiled = RuleEngine.compile(loaded)
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         spec = RuleStore.spec(this)
-        config = RuleStore.load(this)
+        reloadConfig()
         overlay = OverlayController(this).also { it.attach() }
 
         if (!receiverRegistered) {
@@ -62,12 +70,22 @@ class ScreenFilterService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val packageName = event?.packageName?.toString() ?: return
-        if (packageName == this.packageName) return
+        val windowChanged = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        if (packageName == this.packageName) {
+            // Opening our own feedback screen or settings must not leave stale
+            // feed rectangles drawn on top of that screen.
+            if (windowChanged) {
+                handler.removeCallbacks(scanRunnable)
+                scanScheduled = false
+                activePackage = null
+                overlay?.clear()
+            }
+            return
+        }
 
         val current = config ?: return
         val targetId = RuleEngine.targetIdForPackage(spec, packageName)
-        val windowChanged = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         // Content/scroll events from unrelated packages (keyboard, SystemUI clock,
         // etc.) must not evict the feed we are currently filtering. Only window
         // changes switch the active package; a target's own events can bootstrap
@@ -112,20 +130,27 @@ class ScreenFilterService : AccessibilityService() {
     }
 
     private fun performScan() {
-        val current = config ?: return
+        val engine = compiled ?: run {
+            reloadConfig()
+            compiled
+        } ?: return
+        val current = engine.config
         val currentOverlay = overlay ?: return
         val packageName = activePackage ?: run {
             currentOverlay.clear()
+            FeedbackSession.items = emptyList()
             return
         }
         val targetId = RuleEngine.targetIdForPackage(spec, packageName)
         if (targetId == null || !current.enabled || current.targetStates[targetId] != true) {
             currentOverlay.clear()
+            FeedbackSession.items = emptyList()
             return
         }
 
         val root = rootInActiveWindow ?: run {
             currentOverlay.clear()
+            FeedbackSession.items = emptyList()
             return
         }
         val nodes = ArrayList<ScreenNode>()
@@ -137,11 +162,36 @@ class ScreenFilterService : AccessibilityService() {
             nodes = nodes,
             screenWidth = screenWidth,
             screenHeight = screenHeight,
-            config = current,
+            engine = engine,
             targetId = targetId,
             density = metrics.density,
         )
         currentOverlay.render(plan)
+        if (plan.isEmpty()) {
+            FeedbackSession.items = emptyList()
+            currentOverlay.hideFeedbackChip()
+        } else {
+            FeedbackSession.items = plan.map { item ->
+                BlockedItem(
+                    text = item.snippet.ifBlank { item.word },
+                    word = item.word,
+                    groupName = item.groupName,
+                )
+            }
+            currentOverlay.showFeedbackChip(plan.size) { openFeedback() }
+        }
+    }
+
+    private fun openFeedback() {
+        if (FeedbackSession.items.isEmpty()) return
+        val intent = Intent(this, FeedbackActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP,
+        )
+        try {
+            startActivity(intent)
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "Unable to open feedback screen", error)
+        }
     }
 
     private fun realScreenSize(): Pair<Int, Int> {

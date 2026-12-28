@@ -66,6 +66,29 @@
           <div class="chip-list" id="customChips"></div>
         </section>
 
+        <section class="panel example-panel">
+          <div class="section-head">
+            <h2>本地示例学习</h2>
+            <span id="exampleCount">0 / 200</span>
+          </div>
+          <p class="panel-note">贴一句标题，教清屏认识新话题或减少误伤；也可在信息流被折叠的卡片上直接点「误伤」。示例只保存在本机。</p>
+          <form class="example-form" id="exampleForm" autocomplete="off">
+            <textarea
+              id="exampleInput"
+              rows="2"
+              maxlength="240"
+              placeholder="输入示例标题或内容，例如：什么样的老公才是好老公啊？"
+              aria-label="示例标题或内容"
+            ></textarea>
+            <div class="example-actions">
+              <button type="submit" class="btn btn-primary">这是不想看的</button>
+              <button type="button" class="btn btn-secondary" id="addAllowExample">这是误伤</button>
+            </div>
+          </form>
+          <p class="empty-hint" id="exampleEmpty">还没有示例。信息流里被折叠的卡片上也可以直接点「误伤」。</p>
+          <div class="example-list" id="exampleList"></div>
+        </section>
+
         <section class="actions" aria-label="配置管理">
           <button type="button" class="btn btn-ghost" id="exportBtn">导出配置</button>
           <button type="button" class="btn btn-ghost" id="importBtn">导入配置</button>
@@ -76,7 +99,7 @@
 
       <footer class="footer">
         <span><i></i>本地计算 · 不上传页面与配置</span>
-        <span id="versionText">v0.1.1</span>
+        <span id="versionText">v0.2.0</span>
       </footer>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

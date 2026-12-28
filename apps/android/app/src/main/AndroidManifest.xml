@@ -22,6 +22,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".FeedbackActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/feedback_title" />
+
         <service
             android:name=".ScreenFilterService"
             android:exported="true"
