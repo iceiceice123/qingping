@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">清屏</string>
+    <string name="logo_glyph">清</string>
+    <string name="chevron_right">›</string>
+    <string name="service_label">清屏 · 话题遮罩服务</string>
+    <string name="accessibility_description">用于读取当前屏幕上的信息流卡片文字，并在本机把命中屏蔽话题的卡片遮住。不会上传屏幕内容，也不会自动点击任何按钮。</string>
+    <string name="accessibility_summary">本机识别并遮住不想看的话题卡片</string>
+    <string name="hero_subtitle">把不想看的话题，留在屏幕之外。</string>
+    <string name="section_apps">生效的应用</string>
+    <string name="section_apps_hint">只屏蔽你勾选的应用；关闭后该应用完全不受影响。</string>
+    <string name="section_topics">屏蔽话题</string>
+    <string name="section_topics_hint">命中任意关键词就会遮住整张内容卡片；关闭分组后立即失效。</string>
+    <string name="section_custom">自定义话题</string>
+    <string name="section_custom_hint">最多 100 个词，支持随时添加和移除。</string>
+    <string name="custom_input_hint">输入关键词</string>
+    <string name="add">添加</string>
+    <string name="master_switch">清屏总开关</string>
+    <string name="custom_empty">还没有自定义关键词。添加后立即在已启用的应用中生效。</string>
+    <string name="service_go_enable">开启无障碍服务</string>
+    <string name="service_manage">管理无障碍服务</string>
+    <string name="service_on_title">正在守护</string>
+    <string name="service_off_title">无障碍服务未开启</string>
+    <string name="service_paused_title">总开关已关闭</string>
+    <string name="service_off_desc">清屏需要开启无障碍服务，才能读取当前屏幕上的信息流卡片。所有识别都在本机完成。</string>
+    <string name="service_on_desc">在已启用的应用里，匹配到话题的卡片会被本地遮罩；不会自动点击或修改应用数据。</string>
+    <string name="service_paused_desc">服务仍在运行，但不会遮罩任何内容。打开右上角的总开关即可恢复。</string>
+    <string name="footer">所有匹配都在本机完成 · 不联网 · 不上传屏幕内容</string>
+    <string name="footer_version">清屏 v%1$s</string>
+    <string name="toast_empty_word">请输入有效的关键词</string>
+    <string name="toast_word_too_long">关键词过长，最多 48 个字符</string>
+    <string name="toast_word_limit">自定义关键词最多 100 个</string>
+    <string name="toast_word_exists">该关键词已在「%1$s」中</string>
+    <string name="toast_service_unavailable">无法打开系统无障碍设置，请手动前往系统设置。</string>
+    <string name="chip_remove">移除关键词 %1$s</string>
+    <string name="dialog_close">知道了</string>
+    <string name="group_disabled_note">\n\n当前分组已关闭，不会生效。</string>
+    <string name="blocked_label">已屏蔽 · %1$s</string>
+    <string name="toast_word_added">已添加「%1$s」</string>
+    <string name="toast_word_removed">已移除「%1$s」</string>
+    <string name="group_empty_words">这个分组还没有关键词。</string>
+</resources>

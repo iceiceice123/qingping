@@ -1,0 +1,27 @@
+name: 功能建议
+description: 新应用适配、规则改进或界面建议
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望怎么用
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及范围
+      options:
+        - 新应用 / 新站点
+        - 默认词表
+        - 网页端界面
+        - 安卓端界面
+        - 文档 / 工程
+    validations:
+      required: true

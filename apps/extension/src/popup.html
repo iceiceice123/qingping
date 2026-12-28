@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>清屏 · 信息流话题屏蔽</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="hero">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">清</div>
+          <div>
+            <h1>清屏</h1>
+            <p>把不想看的话题，留在屏幕之外。</p>
+          </div>
+        </div>
+        <label class="switch hero-switch" title="总开关">
+          <input id="masterToggle" type="checkbox" aria-label="清屏总开关" />
+          <span class="track"></span>
+        </label>
+      </header>
+
+      <section class="status-card" aria-live="polite">
+        <span class="status-dot" id="statusDot"></span>
+        <div class="status-copy">
+          <strong id="statusTitle">正在读取当前页面…</strong>
+          <span id="statusText">规则只在本机运行，内容不会离开你的浏览器。</span>
+        </div>
+      </section>
+
+      <main>
+        <section class="panel">
+          <div class="section-head">
+            <h2>生效的应用</h2>
+            <span>关闭后，该站点完全不受影响</span>
+          </div>
+          <div class="target-list" id="targetsList"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <h2>屏蔽话题</h2>
+            <span>命中任意词组即折叠卡片</span>
+          </div>
+          <div class="group-list" id="groupsList"></div>
+        </section>
+
+        <section class="panel custom-panel">
+          <div class="section-head">
+            <h2>自定义话题</h2>
+            <span id="customCount">0 / 100</span>
+          </div>
+          <form class="custom-form" id="customForm" autocomplete="off">
+            <input
+              id="customInput"
+              type="text"
+              maxlength="48"
+              placeholder="输入关键词，如：某个话题"
+              aria-label="自定义屏蔽关键词"
+            />
+            <button type="submit" class="btn btn-primary">添加</button>
+          </form>
+          <p class="empty-hint" id="customEmpty">还没有自定义关键词。添加后立即在所有已启用的应用中生效。</p>
+          <div class="chip-list" id="customChips"></div>
+        </section>
+
+        <section class="actions" aria-label="配置管理">
+          <button type="button" class="btn btn-ghost" id="exportBtn">导出配置</button>
+          <button type="button" class="btn btn-ghost" id="importBtn">导入配置</button>
+          <button type="button" class="btn btn-ghost btn-danger" id="resetBtn">恢复默认</button>
+          <input type="file" id="importInput" accept="application/json,.json" hidden />
+        </section>
+      </main>
+
+      <footer class="footer">
+        <span><i></i>本地计算 · 不上传页面与配置</span>
+        <span id="versionText">v0.1.0</span>
+      </footer>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="popup.js"></script>
+  </body>
+</html>

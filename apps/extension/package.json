@@ -1,0 +1,16 @@
+{
+  "name": "@qingping/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "清屏网页端浏览器扩展（Chrome / Edge / Firefox）。",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@qingping/core": "*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

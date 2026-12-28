@@ -1,0 +1,27 @@
+{
+  "name": "qingping",
+  "version": "0.1.0",
+  "private": true,
+  "description": "清屏 — 本地运行的跨端信息流话题过滤器，支持哔哩哔哩与知乎。",
+  "license": "MIT",
+  "workspaces": [
+    "packages/core",
+    "apps/extension"
+  ],
+  "scripts": {
+    "sync:shared": "node scripts/sync-shared.mjs",
+    "sync:check": "node scripts/sync-shared.mjs --check",
+    "test": "npm run test -w @qingping/core",
+    "build": "npm run build -w @qingping/extension",
+    "package:extension": "node scripts/package-extension.mjs",
+    "smoke:web": "node scripts/smoke-web.mjs",
+    "release:web": "npm run build && npm run package:extension",
+    "verify": "npm run sync:check && npm test && npm run build && npm run package:extension"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

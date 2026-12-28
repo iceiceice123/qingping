@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="qp_bg">#101714</color>
+    <color name="qp_surface">#18211E</color>
+    <color name="qp_surface_muted">#1D2824</color>
+    <color name="qp_ink">#E9F0EC</color>
+    <color name="qp_muted">#9DAEA6</color>
+    <color name="qp_line">#2B3A34</color>
+    <color name="qp_primary">#8BCFBC</color>
+    <color name="qp_on_primary">#0D2F27</color>
+    <color name="qp_primary_container">#1B443B</color>
+    <color name="qp_on_primary_container">#C9EADF</color>
+    <color name="qp_amber">#E9C27F</color>
+    <color name="qp_amber_dark">#E9C27F</color>
+    <color name="qp_amber_container">#3D3018</color>
+    <color name="qp_on_amber_container">#F7E2B9</color>
+    <color name="qp_dot_off">#73817A</color>
+    <color name="qp_dot_on">#75C9AF</color>
+    <color name="qp_dot_paused">#E0B162</color>
+    <color name="qp_chip_bg">#223B33</color>
+    <color name="qp_chip_text">#C4E5D9</color>
+    <color name="qp_hero_text">#FFFDF8</color>
+    <color name="qp_hero_muted">#B7D0C7</color>
+    <color name="qp_logo_text">#1A433A</color>
+    <color name="qp_target_mark_text">#FFFFFF</color>
+</resources>

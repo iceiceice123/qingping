@@ -1,0 +1,191 @@
+{
+  "configs": {
+    "fixture": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "targetStates": {
+        "bilibili": true,
+        "zhihu": true
+      },
+      "groups": [
+        {
+          "id": "core",
+          "name": "测试议题",
+          "description": "",
+          "enabled": true,
+          "builtin": true,
+          "words": [
+            "男女 对立",
+            "天价彩礼"
+          ]
+        },
+        {
+          "id": "paused",
+          "name": "停用分组",
+          "description": "",
+          "enabled": false,
+          "builtin": true,
+          "words": [
+            "软饭硬吃"
+          ]
+        },
+        {
+          "id": "marriage",
+          "name": "婚恋",
+          "description": "",
+          "enabled": true,
+          "builtin": false,
+          "words": [
+            "彩礼"
+          ]
+        },
+        {
+          "id": "custom",
+          "name": "自定义话题",
+          "description": "",
+          "enabled": true,
+          "builtin": false,
+          "words": [
+            "测试词",
+            "Female"
+          ]
+        }
+      ]
+    },
+    "targetOff": {
+      "schemaVersion": 1,
+      "enabled": true,
+      "targetStates": {
+        "bilibili": true,
+        "zhihu": false
+      },
+      "groups": [
+        {
+          "id": "marriage",
+          "name": "婚恋",
+          "description": "",
+          "enabled": true,
+          "builtin": false,
+          "words": [
+            "彩礼"
+          ]
+        },
+        {
+          "id": "custom",
+          "name": "自定义话题",
+          "description": "",
+          "enabled": true,
+          "builtin": false,
+          "words": []
+        }
+      ]
+    },
+    "disabled": {
+      "schemaVersion": 1,
+      "enabled": false,
+      "targetStates": {
+        "bilibili": true,
+        "zhihu": true
+      },
+      "groups": [
+        {
+          "id": "core",
+          "name": "测试议题",
+          "description": "",
+          "enabled": true,
+          "builtin": true,
+          "words": [
+            "男女对立"
+          ]
+        },
+        {
+          "id": "custom",
+          "name": "自定义话题",
+          "description": "",
+          "enabled": true,
+          "builtin": false,
+          "words": []
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "普通空格与全角空格",
+      "config": "fixture",
+      "target": "bilibili",
+      "text": "今天聊聊 男女　对立",
+      "expected": "男女 对立"
+    },
+    {
+      "name": "跨标点匹配",
+      "config": "fixture",
+      "target": "bilibili",
+      "text": "男女·对立又上热搜",
+      "expected": "男女 对立"
+    },
+    {
+      "name": "NFKC 与大小写",
+      "config": "fixture",
+      "target": "bilibili",
+      "text": "ＦＥＭＡＬＥ 话题",
+      "expected": "Female"
+    },
+    {
+      "name": "零宽字符不构成阻碍",
+      "config": "fixture",
+      "target": "zhihu",
+      "text": "天价​彩礼",
+      "expected": "天价彩礼"
+    },
+    {
+      "name": "停用分组不命中",
+      "config": "fixture",
+      "target": "bilibili",
+      "text": "软饭硬吃",
+      "expected": null
+    },
+    {
+      "name": "按分组与词组顺序返回首个命中",
+      "config": "fixture",
+      "target": "bilibili",
+      "text": "彩礼与天价彩礼",
+      "expected": "天价彩礼"
+    },
+    {
+      "name": "目标未启用不命中",
+      "config": "targetOff",
+      "target": "zhihu",
+      "text": "彩礼",
+      "expected": null
+    },
+    {
+      "name": "目标启用时命中",
+      "config": "targetOff",
+      "target": "bilibili",
+      "text": "彩礼",
+      "expected": "彩礼"
+    },
+    {
+      "name": "总开关关闭不命中",
+      "config": "disabled",
+      "target": "bilibili",
+      "text": "男女对立",
+      "expected": null
+    },
+    {
+      "name": "未知目标不命中",
+      "config": "fixture",
+      "target": "weibo",
+      "text": "男女对立",
+      "expected": null
+    },
+    {
+      "name": "空文本不命中",
+      "config": "fixture",
+      "target": "bilibili",
+      "text": "",
+      "expected": null
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QingPing" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/qp_primary</item>
+        <item name="colorOnPrimary">@color/qp_on_primary</item>
+        <item name="colorPrimaryContainer">@color/qp_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/qp_on_primary_container</item>
+        <item name="colorSecondary">@color/qp_amber_dark</item>
+        <item name="colorOnSecondary">@color/qp_surface</item>
+        <item name="colorSecondaryContainer">@color/qp_amber_container</item>
+        <item name="colorOnSecondaryContainer">@color/qp_on_amber_container</item>
+        <item name="android:colorBackground">@color/qp_bg</item>
+        <item name="colorSurface">@color/qp_surface</item>
+        <item name="colorOnSurface">@color/qp_ink</item>
+        <item name="colorOnSurfaceVariant">@color/qp_muted</item>
+        <item name="colorOutline">@color/qp_line</item>
+        <item name="colorSurfaceVariant">@color/qp_surface_muted</item>
+        <item name="android:statusBarColor">@color/qp_bg</item>
+        <item name="android:navigationBarColor">@color/qp_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/qp_ink</item>
+        <item name="android:textColorSecondary">@color/qp_muted</item>
+    </style>
+
+    <style name="TextAppearance.QingPing.SectionTitle" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/qp_ink</item>
+    </style>
+
+    <style name="TextAppearance.QingPing.SectionHint" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/qp_muted</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+</resources>

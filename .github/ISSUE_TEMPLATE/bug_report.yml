@@ -1,0 +1,37 @@
+name: 问题反馈
+description: 站点改版、误伤、漏屏蔽或崩溃
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      options:
+        - 网页端 Chrome / Edge
+        - 网页端 Firefox
+        - 安卓端
+        - 规则 / 配置 / 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 清屏版本
+      placeholder: v0.1.0
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 请写清页面类型（首页/搜索/热榜/动态）、期望结果和实际结果；不要粘贴账号 Cookie 或未脱敏隐私信息。
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: 示例标题或脱敏 DOM
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: 系统 / 浏览器 / 手机型号

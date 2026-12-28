@@ -1,0 +1,23 @@
+# Web
+node_modules/
+apps/extension/dist/
+release/
+
+# Android / Gradle
+apps/android/.gradle/
+apps/android/local.properties
+apps/android/**/build/
+*.apk
+*.aab
+
+# Editors and operating systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+coverage/
