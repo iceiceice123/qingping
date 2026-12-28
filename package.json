@@ -1,6 +1,6 @@
 {
   "name": "qingping",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "清屏 — 本地运行的跨端信息流话题过滤器，支持哔哩哔哩与知乎。",
   "license": "MIT",

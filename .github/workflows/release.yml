@@ -29,7 +29,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    name: Build debug APK
+    name: Build signed release APK
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,12 +41,44 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Write release signing config from secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Missing Android release signing secrets"
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/qingping-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          cat > keystore.properties <<EOF
+          storeFile=$KEYSTORE_PATH
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          storeType=PKCS12
+          EOF
+          chmod 600 keystore.properties
       - run: chmod +x gradlew
-      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - run: ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
+      - name: Verify release APK signature
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER="$(find "$SDK_DIR/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apksigner.txt"
+          grep -q '^Verifies$' "$RUNNER_TEMP/apksigner.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: apps/android/app/build/outputs/apk/debug/app-debug.apk
+          path: apps/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
   publish:
@@ -68,9 +100,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp android/app-debug.apk "android/qingping-android-${GITHUB_REF_NAME}-debug.apk"
+          cp android/app-release.apk "android/qingping-android-${GITHUB_REF_NAME}.apk"
           ls -lh release android
           gh release create "${GITHUB_REF_NAME}" \
-            release/*.zip "android/qingping-android-${GITHUB_REF_NAME}-debug.apk" \
+            release/*.zip "android/qingping-android-${GITHUB_REF_NAME}.apk" \
             --title "清屏 ${GITHUB_REF_NAME}" \
             --generate-notes

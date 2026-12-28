@@ -8,7 +8,7 @@ import {
 } from '@qingping/core';
 
 const STORAGE_KEY = 'qingpingConfig';
-const version = '0.1.0';
+const version = '0.1.1';
 const previewMode = new URLSearchParams(location.search).has('preview');
 
 const $ = (id) => document.getElementById(id);

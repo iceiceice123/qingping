@@ -32,22 +32,24 @@
 
 ### 1. 网页端
 
-从 [Releases](https://github.com/iceiceice123/qingping/releases) 下载 `qingping-extension-chrome-v0.1.0.zip`，解压后：
+从 [Releases](https://github.com/iceiceice123/qingping/releases/latest) 下载 `qingping-extension-chrome-v0.1.1.zip`，解压后：
 
 1. Chrome 打开 `chrome://extensions`（Edge 打开 `edge://extensions`），开启右上角「开发者模式」。
 2. 点击「加载已解压的扩展程序」，选择解压后**包含 `manifest.json` 的目录**。
 3. 打开 [B站](https://www.bilibili.com) 或 [知乎](https://www.zhihu.com)，点击工具栏的清屏图标。
 4. 在弹窗里开关应用、开关话题分组、添加自定义关键词；刷新或滚动页面即可持续生效。
 
-Firefox 115+：下载 `qingping-extension-firefox-v0.1.0.zip` 并解压，打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」→ 选择 `manifest.json`。临时组件在 Firefox 重启后失效；长期安装需要签名，建议用 Chrome/Edge，或参考下方命令自行打包。
+Firefox 115+：下载 `qingping-extension-firefox-v0.1.1.zip` 并解压，打开 `about:debugging#/runtime/this-firefox` →「临时载入附加组件」→ 选择 `manifest.json`。临时组件在 Firefox 重启后失效；长期安装需要签名，建议用 Chrome/Edge，或参考下方命令自行打包。
 
 ### 2. 安卓端
 
-从 Releases 下载 `qingping-android-v0.1.0-debug.apk`（debug 签名，可直接侧载），或按下方命令构建：
+从 [Releases](https://github.com/iceiceice123/qingping/releases/latest) 下载 `qingping-android-v0.1.1.apk`（正式 release 签名、R8 压缩优化，可直接侧载），或按下方命令自行构建 release 包：
 
 ```bash
-adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r qingping-android-v0.1.1.apk
 ```
+
+> 如果装过 v0.1.0 的 debug 测试包，需先卸载旧版再安装 v0.1.1：两者签名证书不同，Android 不允许覆盖安装。
 
 首次使用：
 
@@ -123,7 +125,7 @@ npm run sync:shared
 npm run sync:check
 ```
 
-安卓端：
+安卓端（debug 构建，无需签名材料）：
 
 ```bash
 cd apps/android
@@ -136,6 +138,34 @@ gradlew.bat testDebugUnitTest assembleDebug
 ```
 
 APK 输出：`apps/android/app/build/outputs/apk/debug/app-debug.apk`。Android 工程需要 `ANDROID_HOME` 指向已安装 SDK 35 的目录；首次构建由 Gradle Wrapper 自动下载 Gradle 8.9。
+
+### Android 正式签名构建
+
+release 构建从环境变量 `QINGPING_KEYSTORE_PROPERTIES` 指向的配置文件读取私钥；没有该配置时 `assembleRelease` 只会生成不可分发的 `app-release-unsigned.apk`。
+
+`keystore.properties` 格式（不要把真实文件或密码提交到仓库）：
+
+```properties
+storeFile=/absolute/path/to/qingping-release.p12
+storePassword=your-store-password
+keyAlias=qingping
+keyPassword=your-key-password
+storeType=PKCS12
+```
+
+```bash
+cd apps/android
+
+# Linux / macOS
+export QINGPING_KEYSTORE_PROPERTIES=/absolute/path/to/keystore.properties
+./gradlew testDebugUnitTest lintRelease assembleRelease
+
+# Windows PowerShell
+$env:QINGPING_KEYSTORE_PROPERTIES = "C:\path\to\keystore.properties"
+.\gradlew.bat testDebugUnitTest lintRelease assembleRelease
+```
+
+签名后的 APK 输出：`apps/android/app/build/outputs/apk/release/app-release.apk`（release variant，启用 R8 与资源压缩）。Release 工作流通过仓库 Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 注入签名材料，并在上传前用 `apksigner verify` 校验签名。
 
 ### 目录结构
 
@@ -184,7 +214,7 @@ qingping/
 - Web：`npm test` 覆盖默认配置、配置归一化、默认值合并与开关逻辑；Android：`RuleEngineTest` 跑**同一份** `matching-cases.json`，再做配置合并与目标映射测试。
 - 安卓矩形规划器：`OcclusionPlannerTest` 覆盖整卡提升、重复命中合并、全屏父节点保护、目标/分组关闭、包含关系去重和自定义词。
 - Web 端到端：`npm run smoke:web` 用本地 Chrome 映射域名，加载真实构建产物 `content.js`，验证安全卡片、命中卡片、嵌套卡片、动态插入卡片、自定义词、评论/回答不误伤，以及关闭目标后不隐藏。
-- CI 在每次 push / PR 上跑 Web 测试、共享配置漂移检查、扩展打包，以及 Android 单测、Lint 与 debug APK 构建。
+- CI 在每次 push / PR 上跑 Web 测试、共享配置漂移检查、扩展打包，以及 Android 单测、Lint、debug 与 unsigned release 构建；Tag 触发的 Release 工作流用加密 Secrets 构建并校验**正式签名 release APK**。
 
 ## 已知限制
 
