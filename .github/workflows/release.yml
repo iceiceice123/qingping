@@ -41,7 +41,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Write release signing config from secrets
+      - name: Decode release keystore from secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -56,16 +56,14 @@ jobs:
           KEYSTORE_PATH="$RUNNER_TEMP/qingping-release.p12"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
-          cat > keystore.properties <<EOF
-          storeFile=$KEYSTORE_PATH
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          keyPassword=$ANDROID_KEY_PASSWORD
-          storeType=PKCS12
-          EOF
-          chmod 600 keystore.properties
       - run: chmod +x gradlew
-      - run: ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
+      - name: Build signed release
+        env:
+          QINGPING_KEYSTORE_FILE: ${{ runner.temp }}/qingping-release.p12
+          QINGPING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          QINGPING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          QINGPING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease
       - name: Verify release APK signature
         run: |
           set -euo pipefail

@@ -10,10 +10,21 @@ val keystoreProperties = Properties()
 val keystorePropertiesPath = System.getenv("QINGPING_KEYSTORE_PROPERTIES")
     ?: rootProject.file("keystore.properties").absolutePath
 val keystorePropertiesFile = file(keystorePropertiesPath)
-val hasReleaseKeystore = keystorePropertiesFile.isFile
-if (hasReleaseKeystore) {
+val hasPropertiesSigning = keystorePropertiesFile.isFile
+if (hasPropertiesSigning) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
+
+val envKeystoreFile = System.getenv("QINGPING_KEYSTORE_FILE")
+val envStorePassword = System.getenv("QINGPING_KEYSTORE_PASSWORD")
+val envKeyAlias = System.getenv("QINGPING_KEY_ALIAS")
+val envKeyPassword = System.getenv("QINGPING_KEY_PASSWORD")
+val envSigningValues = listOf(envKeystoreFile, envStorePassword, envKeyAlias, envKeyPassword)
+val hasEnvSigning = envSigningValues.all { !it.isNullOrBlank() }
+if (envSigningValues.any { !it.isNullOrBlank() } && !hasEnvSigning) {
+    error("Set all four of QINGPING_KEYSTORE_FILE, QINGPING_KEYSTORE_PASSWORD, QINGPING_KEY_ALIAS and QINGPING_KEY_PASSWORD, or none of them.")
+}
+val hasReleaseKeystore = hasEnvSigning || hasPropertiesSigning
 
 android {
     namespace = "com.qingping.app"
@@ -30,11 +41,12 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeType = keystoreProperties.getProperty("storeType", "PKCS12")
+                // Environment variables take precedence over keystore.properties.
+                storeFile = file(envKeystoreFile ?: keystoreProperties.getProperty("storeFile"))
+                storePassword = envStorePassword ?: keystoreProperties.getProperty("storePassword")
+                keyAlias = envKeyAlias ?: keystoreProperties.getProperty("keyAlias")
+                keyPassword = envKeyPassword ?: keystoreProperties.getProperty("keyPassword")
+                storeType = if (hasEnvSigning) "PKCS12" else keystoreProperties.getProperty("storeType", "PKCS12")
             }
         }
     }

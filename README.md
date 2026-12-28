@@ -141,31 +141,31 @@ APK 输出：`apps/android/app/build/outputs/apk/debug/app-debug.apk`。Android 
 
 ### Android 正式签名构建
 
-release 构建从环境变量 `QINGPING_KEYSTORE_PROPERTIES` 指向的配置文件读取私钥；没有该配置时 `assembleRelease` 只会生成不可分发的 `app-release-unsigned.apk`。
-
-`keystore.properties` 格式（不要把真实文件或密码提交到仓库）：
-
-```properties
-storeFile=/absolute/path/to/qingping-release.p12
-storePassword=your-store-password
-keyAlias=qingping
-keyPassword=your-key-password
-storeType=PKCS12
-```
+release 构建优先从四个环境变量读取签名材料；没有签名材料时 `assembleRelease` 只会生成不可分发的 `app-release-unsigned.apk`。
 
 ```bash
 cd apps/android
 
-# Linux / macOS
-export QINGPING_KEYSTORE_PROPERTIES=/absolute/path/to/keystore.properties
+# Linux / macOS（密码从密码管理器注入，不写进仓库）
+export QINGPING_KEYSTORE_FILE=/secure/path/qingping-release.p12
+export QINGPING_KEYSTORE_PASSWORD='<store password>'
+export QINGPING_KEY_ALIAS=qingping
+export QINGPING_KEY_PASSWORD='<key password>'
 ./gradlew testDebugUnitTest lintRelease assembleRelease
+```
 
+```powershell
 # Windows PowerShell
-$env:QINGPING_KEYSTORE_PROPERTIES = "C:\path\to\keystore.properties"
+$env:QINGPING_KEYSTORE_FILE = "C:\secure\qingping-release.p12"
+$env:QINGPING_KEYSTORE_PASSWORD = "<store password>"
+$env:QINGPING_KEY_ALIAS = "qingping"
+$env:QINGPING_KEY_PASSWORD = "<key password>"
 .\gradlew.bat testDebugUnitTest lintRelease assembleRelease
 ```
 
-签名后的 APK 输出：`apps/android/app/build/outputs/apk/release/app-release.apk`（release variant，启用 R8 与资源压缩）。Release 工作流通过仓库 Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 注入签名材料，并在上传前用 `apksigner verify` 校验签名。
+也兼容 `keystore.properties`（`QINGPING_KEYSTORE_PROPERTIES` 或模块目录下），但密码会明文落盘，只建议临时使用。签名后的 APK 输出：`apps/android/app/build/outputs/apk/release/app-release.apk`（release variant，启用 R8 与资源压缩）。
+
+Release 工作流通过仓库 Secrets `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 注入签名材料，并在上传前用 `apksigner verify` 校验签名。公钥证书见 [docs/qingping-release-cert.pem](docs/qingping-release-cert.pem)，保存与备份方案见 [docs/release-signing.md](docs/release-signing.md)。
 
 ### 目录结构
 

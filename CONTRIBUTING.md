@@ -38,7 +38,7 @@
 ## 代码风格
 
 - 遵循 `.editorconfig`；Kotlin 4 空格，JS/JSON/Markdown 2 空格。
-- 不要提交 `keystore.properties`、`*.p12`、`*.jks`、`*.keystore` 或任何签名密码；发布签名只能通过环境变量 `QINGPING_KEYSTORE_PROPERTIES` 或 GitHub Actions Secrets 注入。
+- 不要提交 `keystore.properties`、`*.p12`、`*.jks`、`*.keystore` 或任何签名密码；发布签名只能通过环境变量 `QINGPING_KEYSTORE_*` / `QINGPING_KEY_*`、`QINGPING_KEYSTORE_PROPERTIES` 或 GitHub Actions Secrets 注入。详见 [docs/release-signing.md](docs/release-signing.md)。
 - 不引入遥测、广告、远程配置或默认联网；任何网络能力变更必须先讨论隐私影响。
 - 界面文案用简体中文；重要开关要能被 TalkBack / 屏幕阅读器读出用途。
 - 提交信息建议使用 `feat: ...`、`fix: ...`、`docs: ...` 等前缀，一个 PR 聚焦一件事。
