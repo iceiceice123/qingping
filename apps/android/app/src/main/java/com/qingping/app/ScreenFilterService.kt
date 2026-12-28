@@ -63,10 +63,21 @@ class ScreenFilterService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val packageName = event?.packageName?.toString() ?: return
         if (packageName == this.packageName) return
-        activePackage = packageName
 
         val current = config ?: return
         val targetId = RuleEngine.targetIdForPackage(spec, packageName)
+        val windowChanged = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        // Content/scroll events from unrelated packages (keyboard, SystemUI clock,
+        // etc.) must not evict the feed we are currently filtering. Only window
+        // changes switch the active package; a target's own events can bootstrap
+        // scanning when the service was enabled while that app was already open.
+        if (!windowChanged) {
+            if (activePackage != null && packageName != activePackage) return
+            if (activePackage == null && targetId == null) return
+        }
+        activePackage = packageName
+
         if (current.enabled && targetId != null && current.targetStates[targetId] == true) {
             scheduleScan(110)
         } else {

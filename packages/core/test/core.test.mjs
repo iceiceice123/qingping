@@ -17,9 +17,9 @@ const fixture = JSON.parse(
   fs.readFileSync(new URL('../../../shared/fixtures/matching-cases.json', import.meta.url), 'utf8'),
 );
 
-test('default spec ships both launch targets and four topic groups', () => {
+test('default spec ships both launch targets and five topic groups', () => {
   assert.deepEqual(DEFAULT_SPEC.targets.map((target) => target.id), ['bilibili', 'zhihu']);
-  assert.deepEqual(DEFAULT_SPEC.groups.map((group) => group.id), ['core', 'slang', 'marriage', 'rhetoric']);
+  assert.deepEqual(DEFAULT_SPEC.groups.map((group) => group.id), ['core', 'slang', 'marriage', 'rhetoric', 'relationship']);
   assert.ok(DEFAULT_SPEC.groups.every((group) => group.words.length >= 10));
 });
 
@@ -29,10 +29,17 @@ test('createDefaultConfig builds a usable config with a custom group', () => {
   assert.equal(config.enabled, true);
   assert.deepEqual(config.targetStates, { bilibili: true, zhihu: true });
   assert.equal(config.groups.at(-1).id, 'custom');
-  assert.equal(config.groups.filter((group) => group.builtin).length, 4);
-  assert.ok(countWords(config) >= 60);
+  assert.equal(config.groups.filter((group) => group.builtin).length, 5);
+  assert.ok(countWords(config) >= 100);
   assert.equal(matchText(config, '大家来聊男女对立', 'bilibili')?.groupName, '对立议题');
   assert.equal(matchText(config, '聊聊彩礼', 'zhihu')?.groupName, '婚恋争议');
+});
+
+test('default rules catch relationship-feed examples without catching fitness', () => {
+  const config = createDefaultConfig();
+  assert.equal(matchText(config, '怎么找精神小妹?怎么追?', 'zhihu')?.word, '精神小妹');
+  assert.equal(matchText(config, '什么样的老公才是好老公啊?', 'zhihu')?.word, '好老公');
+  assert.equal(matchText(config, '为什么我认真撸铁大半年，肌肉变化却不明显?', 'zhihu'), null);
 });
 
 test('shared parity fixture matches on the JavaScript engine', () => {
@@ -108,7 +115,7 @@ test('mergeWithDefaults preserves choices, refreshes built-ins and keeps extras'
   const merged = mergeWithDefaults(saved);
   assert.equal(merged.enabled, false);
   assert.deepEqual(merged.targetStates, { bilibili: false, zhihu: true });
-  assert.deepEqual(merged.groups.map((group) => group.id), ['core', 'slang', 'marriage', 'rhetoric', 'extra', 'custom']);
+  assert.deepEqual(merged.groups.map((group) => group.id), ['core', 'slang', 'marriage', 'rhetoric', 'relationship', 'extra', 'custom']);
   assert.equal(merged.groups[1].name, '阵营黑话');
   assert.equal(merged.groups[1].enabled, false);
   assert.ok(merged.groups[1].words.includes('旧黑话'));

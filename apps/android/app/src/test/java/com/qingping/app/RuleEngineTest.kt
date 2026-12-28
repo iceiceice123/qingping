@@ -18,9 +18,9 @@ class RuleEngineTest {
     }
 
     @Test
-    fun defaultSpecLoadsBothTargetsAndFourGroups() {
+    fun defaultSpecLoadsBothTargetsAndFiveGroups() {
         assertEquals(listOf("bilibili", "zhihu"), spec.targets.map { it.id })
-        assertEquals(listOf("core", "slang", "marriage", "rhetoric"), spec.groups.map { it.id })
+        assertEquals(listOf("core", "slang", "marriage", "rhetoric", "relationship"), spec.groups.map { it.id })
         assertTrue(spec.groups.all { it.words.size >= 10 })
 
         val config = RuleEngine.createDefaultConfig(spec)
@@ -28,9 +28,17 @@ class RuleEngineTest {
         assertTrue(config.enabled)
         assertEquals(mapOf("bilibili" to true, "zhihu" to true), config.targetStates)
         assertEquals("custom", config.groups.last().id)
-        assertEquals(4, config.groups.count { it.builtin })
+        assertEquals(5, config.groups.count { it.builtin })
         assertEquals("对立议题", RuleEngine.matchText(config, "大家来聊男女对立", "bilibili")?.groupName)
         assertEquals("婚恋争议", RuleEngine.matchText(config, "聊聊彩礼", "zhihu")?.groupName)
+    }
+
+    @Test
+    fun defaultRulesCatchRelationshipFeedExamplesWithoutCatchingFitness() {
+        val config = RuleEngine.createDefaultConfig(spec)
+        assertEquals("精神小妹", RuleEngine.matchText(config, "怎么找精神小妹?怎么追?", "zhihu")?.word)
+        assertEquals("好老公", RuleEngine.matchText(config, "什么样的老公才是好老公啊?", "zhihu")?.word)
+        assertNull(RuleEngine.matchText(config, "为什么我认真撸铁大半年，肌肉变化却不明显?", "zhihu"))
     }
 
     @Test
@@ -117,7 +125,7 @@ class RuleEngineTest {
         val merged = RuleEngine.mergeWithDefaults(saved, spec)
         assertEquals(false, merged.enabled)
         assertEquals(mapOf("bilibili" to false, "zhihu" to true), merged.targetStates)
-        assertEquals(listOf("core", "slang", "marriage", "rhetoric", "extra", "custom"), merged.groups.map { it.id })
+        assertEquals(listOf("core", "slang", "marriage", "rhetoric", "relationship", "extra", "custom"), merged.groups.map { it.id })
         val slang = merged.groups[1]
         assertEquals("阵营黑话", slang.name)
         assertEquals(false, slang.enabled)
